@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>dnSpy Mobile</title>
+<meta name="claude:search" content="Visualizador de assemblies .NET (.dll e .exe) para celular, inspirado no dnSpyEx. Abra um arquivo e navegue por namespaces, tipos, campos e métodos, veja o IL, referências e strings. Tudo roda no navegador; o arquivo não é enviado.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--mu:#6b6b70;--ca:#f1f1f4;--ac:#2563eb;--bd:#d9d9de;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16161a;--fg:#ececf0;--mu:#9a9aa3;--ca:#222228;--ac:#7aa2ff;--bd:#33333b}}
+:root[data-theme="dark"]{--bg:#16161a;--fg:#ececf0;--mu:#9a9aa3;--ca:#222228;--ac:#7aa2ff;--bd:#33333b}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:10px 12px;border-bottom:1px solid var(--bd);z-index:5}
+h1{font-size:17px;margin:0 0 8px}
+label.b,button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button.g{background:var(--ca);color:var(--fg)}
+input[type=file]{display:none}
+input[type=search]{width:100%;box-sizing:border-box;margin-top:8px;padding:9px;border-radius:8px;border:1px solid var(--bd);background:var(--ca);color:var(--fg);font:inherit}
+#tabs{display:flex;gap:6px;margin-top:8px}#tabs button{flex:1}
+main{padding:8px 12px 40px}
+details{margin:2px 0 2px 10px;border-left:1px solid var(--bd);padding-left:8px}
+summary{padding:6px 0;cursor:pointer;word-break:break-all}
+.mu{color:var(--mu);font-size:13px}
+.row{display:block;width:100%;text-align:left;background:none;color:var(--fg);border-radius:6px;padding:6px 4px;font:13px ui-monospace,Menlo,monospace;word-break:break-all}
+.row:active{background:var(--ca)}
+.f{color:var(--mu)}
+#s{position:fixed;inset:0;background:var(--bg);z-index:9;display:none;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#s.o{display:flex}
+#sh{padding:10px 12px;border-bottom:1px solid var(--bd);font:13px ui-monospace,Menlo,monospace;word-break:break-all}
+#sh div{margin-top:8px;display:flex;gap:6px}
+pre{flex:1;margin:0;padding:12px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,monospace;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid var(--bd);word-break:break-all;font-size:13px}
+</style></head><body>
+<header><h1>dnSpy Mobile <span class="mu">· visualizador .NET</span></h1>
+<label class="b">Abrir .dll / .exe<input id="f" type="file" accept=".dll,.exe,.winmd,*/*"></label>
+<span id="m" class="mu"> Nenhum arquivo aberto</span>
+<input id="q" type="search" placeholder="Buscar tipo, método, campo ou string…" disabled>
+<div id="tabs"><button class="g" data-t="t">Tipos</button><button class="g" data-t="i">Info</button><button class="g" data-t="u">Strings</button></div></header>
+<main id="c"><p class="mu">Abra um assembly .NET para ver namespaces, tipos, membros e o IL de cada método. Tudo é processado no seu aparelho; o arquivo não sai dele.</p></main>
+<div id="s"><div id="sh"></div><pre id="il"></pre></div>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let U8,dv;const u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true);
+const CI={tdr:[2,1,0x1b],hc:[4,8,0x17],hca:[6,4,1,2,8,9,10,0,0,0x17,0x14,0x11,0x1a,0x1b,0x20,0x23,0x26,0x27,0x28,0x2a,0x2c,0x2b],hfm:[4,8],hds:[2,6,0x20],mrp:[2,1,0x1a,6,0x1b],hs:[0x14,0x17],mdr:[6,10],mf:[4,6],imp:[0x26,0x23,0x27],cat:[0,0,6,10,0],rs:[0,0x1a,0x23,1],tmd:[2,6]};
+const SC=["h,S,G,G,G","rs,S,S","i,S,S,tdr,T4,T6","T4","h,S,B","T6","i,h,h,S,B,T8","T8","h,h,S","T2,tdr","mrp,S,B","h,hc,B","hca,cat,B","hfm,B","h,hds,B","h,i,T2","i,T4","B","T2,T20","T20","h,S,tdr","T2,T23","T23","h,S,B","h,T6,hs","T2,mdr,mdr","S","B","h,mf,S,T26","i,T4","i,i","i","i,h,h,h,h,i,B,S,S","i","i,i,i","h,h,h,h,i,B,S,S,B","i,T35","i,i,i,T35","i,S,B","i,i,S,S,imp","i,i,S,imp","T2,T2","h,h,tmd,S","mdr,B","T42,tdr"];
+const seg=(m,s,a)=>s.split(' ').forEach((n,i)=>m[a+i]=n);const OP={},OF={};
+seg(OP,"nop break ldarg.0 ldarg.1 ldarg.2 ldarg.3 ldloc.0 ldloc.1 ldloc.2 ldloc.3 stloc.0 stloc.1 stloc.2 stloc.3 ldarg.s ldarga.s starg.s ldloc.s ldloca.s stloc.s ldnull ldc.i4.m1 ldc.i4.0 ldc.i4.1 ldc.i4.2 ldc.i4.3 ldc.i4.4 ldc.i4.5 ldc.i4.6 ldc.i4.7 ldc.i4.8 ldc.i4.s ldc.i4 ldc.i8 ldc.r4 ldc.r8",0);
+seg(OP,"dup pop jmp call calli ret br.s brfalse.s brtrue.s beq.s bge.s bgt.s ble.s blt.s bne.un.s bge.un.s bgt.un.s ble.un.s blt.un.s br brfalse brtrue beq bge bgt ble blt bne.un bge.un bgt.un ble.un blt.un switch ldind.i1 ldind.u1 ldind.i2 ldind.u2 ldind.i4 ldind.u4 ldind.i8 ldind.i ldind.r4 ldind.r8 ldind.ref stind.ref stind.i1 stind.i2 stind.i4 stind.i8 stind.r4 stind.r8 add sub mul div div.un rem rem.un and or xor shl shr shr.un neg not conv.i1 conv.i2 conv.i4 conv.i8 conv.r4 conv.r8 conv.u4 conv.u8 callvirt cpobj ldobj ldstr newobj castclass isinst conv.r.un",0x25);
+seg(OP,"unbox throw ldfld ldflda stfld ldsfld ldsflda stsfld stobj conv.ovf.i1.un conv.ovf.i2.un conv.ovf.i4.un conv.ovf.i8.un conv.ovf.u1.un conv.ovf.u2.un conv.ovf.u4.un conv.ovf.u8.un conv.ovf.i.un conv.ovf.u.un box newarr ldlen ldelema ldelem.i1 ldelem.u1 ldelem.i2 ldelem.u2 ldelem.i4 ldelem.u4 ldelem.i8 ldelem.i ldelem.r4 ldelem.r8 ldelem.ref stelem.i stelem.i1 stelem.i2 stelem.i4 stelem.i8 stelem.r4 stelem.r8 stelem.ref ldelem stelem unbox.any",0x79);
+seg(OP,"conv.ovf.i1 conv.ovf.u1 conv.ovf.i2 conv.ovf.u2 conv.ovf.i4 conv.ovf.u4 conv.ovf.i8 conv.ovf.u8",0xb3);seg(OP,"refanyval ckfinite",0xc2);seg(OP,"mkrefany",0xc6);
+seg(OP,"ldtoken conv.u2 conv.u1 conv.i conv.ovf.i conv.ovf.u add.ovf add.ovf.un mul.ovf mul.ovf.un sub.ovf sub.ovf.un endfinally leave leave.s stind.i conv.u",0xd0);
+seg(OF,"arglist ceq cgt cgt.un clt clt.un ldftn ldvirtftn",0);seg(OF,"ldarg ldarga starg ldloc ldloca stloc localloc",9);seg(OF,"endfilter unaligned. volatile. tail. initobj constrained. cpblk initblk",0x11);seg(OF,"rethrow",0x1a);seg(OF,"sizeof refanytype readonly.",0x1c);
+const TK=new Set([0x27,0x28,0x29,0x6f,0x70,0x71,0x72,0x73,0x74,0x75,0x79,0x7b,0x7c,0x7d,0x7e,0x7f,0x80,0x81,0x8c,0x8d,0x8f,0xa3,0xa4,0xa5,0xc2,0xc6,0xd0]);
+const cu=r=>{const a=r.b[r.p++];if(a<0x80)return a;if((a&0xc0)==0x80)return((a&0x3f)<<8)|r.b[r.p++];const v=((a&0x1f)<<24)|(r.b[r.p]<<16)|(r.b[r.p+1]<<8)|r.b[r.p+2];r.p+=3;return v};
+const PR={1:'void',2:'bool',3:'char',4:'sbyte',5:'byte',6:'short',7:'ushort',8:'int',9:'uint',10:'long',11:'ulong',12:'float',13:'double',14:'string',0x16:'TypedReference',0x18:'IntPtr',0x19:'UIntPtr',0x1c:'object'};
+//PARSER
+function parse(buf){
+U8=new Uint8Array(buf);dv=new DataView(buf);
+if(u16(0)!=0x5a4d)throw'Não é um executável PE';
+const pe=u32(0x3c);if(u32(pe)!=0x4550)throw'PE inválido';
+const ns=u16(pe+6),os=u16(pe+20),op=pe+24,dd=op+(u16(op)==0x20b?112:96),sec=op+os,S=[];
+for(let i=0;i<ns;i++){const s=sec+i*40;S.push([u32(s+12),u32(s+8),u32(s+20),u32(s+16)])}
+const off=r=>{for(const[v,vs,p,rs]of S)if(r>=v&&r<v+Math.max(vs,rs))return r-v+p;return -1};
+const cli=u32(dd+112);if(!cli)throw'Não é um assembly .NET (sem cabeçalho CLR)';
+const mo=off(u32(off(cli)+8));if(u32(mo)!=0x424a5342)throw'Metadados inválidos';
+const vl=u32(mo+12),dec=new TextDecoder();let p=mo+16+vl;const ver=dec.decode(U8.subarray(mo+16,mo+16+vl)).replace(/\0+$/,''),sc=u16(p+2),st={};p+=4;
+for(let i=0;i<sc;i++){const o=u32(p),z=u32(p+4);p+=8;let n='';while(U8[p])n+=String.fromCharCode(U8[p++]);p++;while((p-mo)%4)p++;st[n]=[mo+o,z]}
+const to=(st['#~']||st['#-'])[0],hs=U8[to+6],rows=[];let q=to+24;
+for(let i=0;i<64;i++){const bit=i<32?(u32(to+8)>>>i)&1:(u32(to+12)>>>(i-32))&1;rows[i]=0;if(bit){rows[i]=u32(q);q+=4}}
+const sz=t=>{if(t=='h')return 2;if(t=='i')return 4;if(t=='S')return hs&1?4:2;if(t=='G')return hs&2?4:2;if(t=='B')return hs&4?4:2;
+if(t[0]=='T')return rows[+t.slice(1)]>=65536?4:2;const l=CI[t],b=Math.ceil(Math.log2(l.length));return Math.max(...l.map(n=>rows[n]||0))>=(1<<(16-b))?4:2};
+const T=[];let pos=q;
+for(let i=0;i<SC.length;i++){if(!rows[i])continue;const w=SC[i].split(',').map(sz),offs=[];let rs=0;for(const x of w){offs.push(rs);rs+=x}T[i]={o:pos,n:rows[i],rs,offs,w};pos+=rs*rows[i]}
+const g=(t,r,c)=>{const x=T[t];if(!x||r<1||r>x.n)return 0;const a=x.o+(r-1)*x.rs+x.offs[c];return x.w[c]==4?u32(a):u16(a)};
+const nm=s=>s.replace(/`\d+$/,'');
+const str=i=>{const a=st['#Strings'][0]+i;let e=a;while(U8[e])e++;return dec.decode(U8.subarray(a,e))};
+const cd=(k,v)=>{const l=CI[k],b=Math.ceil(Math.log2(l.length));return[l[v&((1<<b)-1)],v>>>b]};
+const tname=(t,r)=>t==2?nm(str(g(2,r,1))):t==1?nm(str(g(1,r,1))):'‹spec›';
+const tdr=v=>{const[t,r]=cd('tdr',v);return tname(t,r)};
+const blob=i=>{const r={b:U8,p:st['#Blob'][0]+i};cu(r);return r};
+const ty=r=>{const t=r.b[r.p++];if(PR[t])return PR[t];
+if(t==0x11||t==0x12)return tdr(cu(r));if(t==0x1d)return ty(r)+'[]';if(t==0x0f)return ty(r)+'*';if(t==0x10)return'ref '+ty(r);
+if(t==0x13)return'T'+cu(r);if(t==0x1e)return'M'+cu(r);if(t==0x45)return ty(r);if(t==0x1f||t==0x20){cu(r);return ty(r)}
+if(t==0x15){r.p++;const n=tdr(cu(r)),c=cu(r),a=[];for(let i=0;i<c;i++)a.push(ty(r));return n+'<'+a.join(', ')+'>'}
+if(t==0x14){const e=ty(r),k=cu(r);let c=cu(r);while(c--)cu(r);c=cu(r);while(c--)cu(r);return e+'['+','.repeat(k-1)+']'}return'?'};
+const nT=T[2]?T[2].n:0,nM=T[6]?T[6].n:0,nF=T[4]?T[4].n:0,oM=[],oF=[],enc={};
+for(let i=1;i<=nT;i++){const a=g(2,i,5),b=i<nT?g(2,i+1,5):nM+1;for(let m=a;m<b;m++)oM[m]=i;const c=g(2,i,4),d=i<nT?g(2,i+1,4):nF+1;for(let f=c;f<d;f++)oF[f]=i}
+for(let i=1;i<=(T[41]?T[41].n:0);i++)enc[g(41,i,0)]=g(41,i,1);
+const full=i=>(enc[i]?full(enc[i])+'+':'')+nm(str(g(2,i,1)));
+const mn=m=>m?full(oM[m])+'::'+str(g(6,m,3)):'?';
+const fn=f=>f?full(oF[f])+'::'+str(g(4,f,1)):'?';
+const mr=r=>{const[t,x]=cd('mrp',g(10,r,0));return(t==6?full(oM[x]):tname(t,x))+'::'+str(g(10,r,1))};
+const us=o=>{const r={b:U8,p:st['#US'][0]+o},n=cu(r);return JSON.stringify(new TextDecoder('utf-16le').decode(U8.subarray(r.p,r.p+Math.max(0,n-1))))};
+const tok=v=>{const t=v>>>24,r=v&0xffffff;return t==0x70?us(r):t==6?mn(r):t==10?mr(r):t==4?fn(r):t==1||t==2?tname(t,r):'0x'+v.toString(16)};
+const sig=m=>{const r=blob(g(6,m,4)),f=U8[r.p++];if(f&0x10)cu(r);const n=cu(r),rt=ty(r),ps=[];for(let i=0;i<n;i++)ps.push(ty(r));
+const pn={},a=g(6,m,5),b=m<nM?g(6,m+1,5):(T[8]?T[8].n+1:1);for(let i=a;i<b;i++)pn[g(8,i,1)]=str(g(8,i,2));
+const fl=g(6,m,2),acc=['private','private','famandassem','internal','protected','protected internal','public'][fl&7]||'';
+return[acc,fl&0x10?'static':'',fl&0x400?'abstract':fl&0x40?'virtual':'',rt,str(g(6,m,3))+'('+ps.map((t,i)=>t+' '+(pn[i+1]||'a'+i)).join(', ')+')'].filter(Boolean).join(' ')};
+const fsig=f=>{const r=blob(g(4,f,2));r.p++;const fl=g(4,f,0);return[['private','private','famandassem','internal','protected','protected internal','public'][fl&7],fl&0x10?'static':'',ty(r),str(g(4,f,1))].filter(Boolean).join(' ')};
+const dis=m=>{const rva=g(6,m,0);if(!rva)return'// sem corpo (abstrato, extern ou P/Invoke)';let a=off(rva);const h=U8[a];let cs,ls=0;
+if((h&3)==2){cs=h>>2;a++}else{cs=u32(a+4);ls=u32(a+8);a+=(u16(a)>>12)*4}
+let p=a;const e=a+cs,o=[],L=x=>'IL_'+x.toString(16).padStart(4,'0');
+while(p<e){const at=p-a;let c=U8[p++],n,k='';
+if(c==0xfe){c=U8[p++];n=OF[c]||'op_fe'+c.toString(16);k=[6,7,0x15,0x16,0x1c].includes(c)?'t':c>=9&&c<=14?'v':c==0x12?'1':''}
+else{n=OP[c]||'op_'+c.toString(16);k=TK.has(c)?'t':(c>=0x0e&&c<=0x13)||c==0x1f?'1':(c>=0x2b&&c<=0x37)||c==0xde?'b1':c==0x20?'4':c==0x21?'8':c==0x22?'f':c==0x23?'d':(c>=0x38&&c<=0x44)||c==0xdd?'b4':c==0x45?'sw':''}
+let x='';
+if(k=='t'){x=tok(u32(p));p+=4}else if(k=='1'){x=dv.getInt8(p++)}else if(k=='v'){x=u16(p);p+=2}else if(k=='4'){x=dv.getInt32(p,true);p+=4}
+else if(k=='8'){x=dv.getBigInt64(p,true);p+=8}else if(k=='f'){x=dv.getFloat32(p,true);p+=4}else if(k=='d'){x=dv.getFloat64(p,true);p+=8}
+else if(k=='b1'){x=L(p+1+dv.getInt8(p));p++}else if(k=='b4'){x=L(p+4+dv.getInt32(p,true));p+=4}
+else if(k=='sw'){const c2=u32(p);p+=4;const base=p+c2*4,t=[];for(let i=0;i<c2;i++)t.push(L(base-a+dv.getInt32(p+i*4,true)));p=base;x='('+t.join(', ')+')'}
+if(k=='b1'||k=='b4')x=L(parseInt(x.slice(3),16)-a+0);o.push(L(at)+': '+n+(x!==''?' '+x:''))}
+return o.join('\n')};
+const types=[];for(let i=1;i<=nT;i++){const ms=[],fs=[],b=g(2,i,3)?cd('tdr',g(2,i,3)):[0,0],bn=b[0]?tname(b[0],b[1]):'',f=g(2,i,0);
+const a=g(2,i,5),z=i<nT?g(2,i+1,5):nM+1,c=g(2,i,4),d=i<nT?g(2,i+1,4):nF+1;for(let m=a;m<z;m++)ms.push(m);for(let x=c;x<d;x++)fs.push(x);
+types.push({i,ns:str(g(2,i,2)),name:full(i),kind:f&0x20?'interface':bn=='Enum'?'enum':bn=='ValueType'?'struct':bn=='MulticastDelegate'?'delegate':'class',base:bn,ms,fs})}
+const info={ver,asm:T[32]?str(g(32,1,7))+' '+[1,2,3,4].map(c=>g(32,1,c)).join('.'):'(sem manifesto)',refs:[],strs:[],tables:rows.map((n,i)=>n?[i,n]:0).filter(Boolean).length};
+for(let i=1;i<=(T[35]?T[35].n:0);i++)info.refs.push(str(g(35,i,6))+' '+[0,1,2,3].map(c=>g(35,i,c)).join('.'));
+if(st['#US']){const r={b:U8,p:st['#US'][0]+1},e=st['#US'][0]+st['#US'][1];let k=0;while(r.p<e&&k++<20000){const n=cu(r);if(n>1)info.strs.push(new TextDecoder('utf-16le').decode(U8.subarray(r.p,r.p+n-1)));r.p+=n}}
+return{types,info,msig:sig,fsig,dis,mn}}
+//UI
+let A,tab='t';const c=$('#c');
+const tRow=t=>`<details data-l="${t.i}"><summary>${E(t.name)} <span class="mu">${t.kind}</span></summary></details>`;
+const fill=i=>{const t=A.types[i-1];return t.fs.map(f=>`<div class="row f">${E(A.fsig(f))}</div>`).join('')+t.ms.map(m=>`<button class="row" data-m="${m}">${E(A.msig(m))}</button>`).join('')||'<span class="mu">vazio</span>'};
+function show(){const q=$('#q').value.trim().toLowerCase();let h='';
+if(!A)return;
+if(tab=='i')h=`<table><tr><td>Arquivo</td><td>${E(A.file)}</td></tr><tr><td>Assembly</td><td>${E(A.info.asm)}</td></tr><tr><td>Runtime</td><td>${E(A.info.ver)}</td></tr><tr><td>Tipos</td><td>${A.types.length}</td></tr></table><h3>Referências</h3>${A.info.refs.map(r=>`<div class="row">${E(r)}</div>`).join('')}`;
+else if(tab=='u'){const s=A.info.strs.filter(x=>!q||x.toLowerCase().includes(q)).slice(0,1500);h=`<p class="mu">${s.length} strings</p>`+s.map(x=>`<div class="row">${E(JSON.stringify(x))}</div>`).join('')}
+else if(q){const r=[];for(const t of A.types){if(t.name.toLowerCase().includes(q))r.push(tRow(t));for(const m of t.ms){const s=A.msig(m);if(s.toLowerCase().includes(q)&&r.length<300)r.push(`<button class="row" data-m="${m}">${E(t.name)}: ${E(s)}</button>`)}}h=r.slice(0,300).join('')||'<p class="mu">Nada encontrado.</p>'}
+else{const g={};A.types.forEach(t=>(g[t.ns]=g[t.ns]||[]).push(t));h=Object.keys(g).sort().map(n=>`<details data-n="${E(n)}"><summary>${E(n||'(global)')} <span class="mu">${g[n].length}</span></summary></details>`).join('');A.g=g}
+c.innerHTML=h}
+c.addEventListener('toggle',e=>{const d=e.target;if(!d.open||d.dataset.ok)return;d.dataset.ok=1;
+d.insertAdjacentHTML('beforeend',d.dataset.l?fill(+d.dataset.l):A.g[d.dataset.n].map(tRow).join(''))},true);
+c.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=+b.dataset.m;
+$('#sh').innerHTML=E(A.msig(m))+'<div><button class="g" id="x">Fechar</button><button id="cp">Copiar IL</button></div>';
+let t;try{t=A.dis(m)}catch(x){t='// erro ao desmontar: '+x}
+$('#il').textContent='// '+A.mn(m)+'\n'+t;$('#s').classList.add('o');
+$('#x').onclick=()=>$('#s').classList.remove('o');$('#cp').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($('#il').textContent)};
+$('#f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#m').textContent=' Lendo…';
+try{A=parse(await f.arrayBuffer());A.file=f.name;$('#m').textContent=' '+f.name;$('#q').disabled=false;show()}catch(x){$('#m').textContent=' Erro: '+(x.message||x)}};
+$('#q').oninput=show;
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;show()});
+</script></body></html>
