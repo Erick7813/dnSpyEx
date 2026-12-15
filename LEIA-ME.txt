@@ -1,0 +1,7 @@
+Como gerar o APK (sem instalar nada no seu PC):
+1. Crie uma conta gratuita em github.com e um repositório novo (privado serve).
+2. Envie TODO o conteúdo desta pasta, incluindo a pasta oculta .github (botão "Add file > Upload files").
+3. Abra a aba "Actions", aguarde o build "Build APK" ficar verde (cerca de 5 a 8 minutos).
+4. Clique na execução, baixe o artefato "dnspy-mobile-apk" (zip) e extraia o app-debug.apk.
+5. Instale no celular (permita "instalar apps desconhecidos"). O APK debug já vem assinado.
+Para mudar o app, edite www/index.html.
